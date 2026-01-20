@@ -24,3 +24,108 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@font-face {
+  font-family: 'chess-7';
+  src: url('/chess-7.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+.cf {
+  font-family: 'chess-7';
+  font-size: 50px;
+  text-align: center;
+  color: white;
+}
+
+td {
+  border: 3px solid black;
+  align: center;
+  background-color: #00BB00;
+}
+
+
+   .f0 {
+      font-family: 'DejaVu Sans Mono';
+   }
+   .f1 {
+      font-family: 'Comic Sans';
+   }
+   .f2 {
+      font-family: 'fantasy';
+   }
+
+   .white {
+      color: white;
+   }
+   .black {
+      color: black;
+   }
+   .szB {
+      font-size: 80px;
+   }
+   .sz20 {
+      font-size: 20px;
+   }
+   .center {
+      align: center;
+      text-align: center;
+   }
+   .label {
+    min-width: 60px;
+    min-height: 40px;
+    background-color: #003300;
+   }
+
+   .boardLightSquare {
+      background-color: #00CC00;
+      min-width: 100px;
+      height: 100px;
+    }
+   .boardDarkSquare {
+      background-color: #009900;
+      min-width: 100px;
+      height: 100px;
+    }
+
+   .boardYellowSquare {
+      background-color: #CCCC00;
+      min-width: 100px;
+      height: 100px;
+    }
+    
+   .bigbutton {
+      background-color: #CCCC88;
+      min-width: 100px;
+      height: 100px;
+      border: #001100;
+      border-radius: 10px;
+      width: 420px;
+      border-width: 30px;
+      align-items: center;
+    }
+    
+    .TablewhiteStyle {
+      border: 10px solid wheat;
+      background-color: white;
+      color: black;
+      min-width: 100px;
+      height: 140px;
+      border-radius: 30px;
+    }
+
+    .TableblackStyle {
+      border: 10px solid darkblue;
+      background-color: black;
+      color: white;
+      min-width: 100px;
+      height: 140px;
+      border-radius: 30px;
+    }
+
+
+    table {
+      width:100px; 
+      height:100px;
+    }

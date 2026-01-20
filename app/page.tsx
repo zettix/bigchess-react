@@ -1,65 +1,252 @@
-import Image from "next/image";
+'use client'
+import { collectRoutesUsingEdgeRuntime } from "next/dist/build/utils";
+import { Component, useEffect, useState } from "react"
+import { json } from "stream/consumers";
 
-export default function Home() {
+
+function  getNew() {
+    console.log("Running getNew");
+    fetch('http://localhost:8080/new').then( response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+      return response.json();
+    });
+}
+
+
+
+export default function Page() {
+  const[playerTurn, setPlayerTurn] = useState("White");
+  const[boardColors, setboardColors] = useState(new Map())
+  const[boardPieces, setboardPieces] = useState (new Map())
+  const[boardYellows, setboardYellows] = useState (new Map())
+
+function  getBoard() {
+    console.log("Running getboard");
+      const piecemap = new Map();
+
+    fetch('http://localhost:8080/playerturn').then( response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+      return response.json();
+    }).then(data => {
+      console.log(`playerturn! ${data}`)
+      for (const [key, val] of Object.entries(data)) {
+        console.log(`playerturn! ss ${key} ${val}`)
+        if ("currentplayer" == key) {
+          setPlayerTurn(`${val}`);
+        }
+      }
+    });
+
+    fetch('http://localhost:8080/boardpieces').then( response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+      return response.json();
+    })
+    .then(data=> {
+      //console.log(data);
+      for (const [piece, glyph] of Object.entries(data)) {
+        piecemap.set(piece, glyph);
+      }
+      //for (const [k, v] of piecemap) {
+      //   console.log(`piecemap[${k} = ${v}]}`);
+      // }
+      setboardPieces(piecemap);
+      const colormap = new Map();
+      fetch('http://localhost:8080/boardcolors').then( response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+      return response.json();
+      }).then(data=> {
+          //console.log(data);
+          for (const [piece, color] of Object.entries(data)) {
+              colormap.set(piece, color);
+          }
+          //for (const [k, v] of colormap) {
+          //  console.log(`Colormap[${k} = ${v}]}`);
+          //}
+          setboardColors(colormap);
+          console.log("Done here?");
+      }
+    )
+  })
+  console.log("Done early?");
+}
+
+  useEffect(() => { getBoard() }, []);
+
+  interface DoroProps {
+    x: number,
+    y: number
+  }
+  
+  function OnPieceCallBack(key: string) {
+    const putdata = {'key': key};
+    const yellows = new Map();
+    fetch('http://localhost:8080/move', {
+        method: "POST",
+        headers: {'Content-Type': 'application/json'}, 
+        body: JSON.stringify(putdata)
+    }).then( response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+      return response.json();
+    }) .then(data=> {
+      console.log(data);
+      for (const [location, color] of Object.entries(data)) {
+        yellows.set(location, color);
+      }
+      setboardYellows(yellows);
+      getBoard();
+    });
+  }
+  
+
+  function GetAllForSide() {
+    fetch('http://localhost:8080/allyellow'
+    ).then( response => {
+        if (!response.ok) {
+          throw new Error(`Http Error! status: ${response.status}`)
+        }
+        return response.json(); 
+    }).then( data => {
+        const yellows = new Map();
+        for (const [location, color] of Object.entries(data)) {
+          yellows.set(location, color); 
+        }
+        setboardYellows(yellows);
+        getBoard();
+      }
+    )
+  }
+
+  function Doro({x, y}: DoroProps ) {
+    const ny = 7 - y
+    const key = `${ny}:${x}`;
+    let bmg = (x + y) % 2 == 0? "Light" : "Dark";
+    if  (boardYellows.has(key)) {
+      bmg = boardYellows.get(key);
+    }
+
+    const bg = "board" + bmg + "Square" + " center cf";
+    const skey = `s${key}`;
+    //const boardWidth = 8;
+    const farkey = String.fromCharCode(boardPieces.has(key)?  boardPieces.get(key) : '');
+    const bclass = boardColors.has(key)? 'cf sb8 ' + boardColors.get(key) : 'cf sb8';
+    return  (
+      <td key={key} className={bg} onClick={() => OnPieceCallBack(key)}><span  className={bclass}>
+       {farkey}</span></td>
+    );
+  }
+  
+  function RankLabel({idy}:IdyProps) {
+    const rank = 8 - idy ;
+    return <td className="white label center sz20">{rank}</td>
+  }
+
+  interface IdyProps {
+    idy: number,
+  }
+  
+  function Setrow({idy} : IdyProps) {
+    const arr = Array.from({length: 8}, (_, idx:number) => idx);
+    return (
+      arr.map((idx) => (
+          <Doro key={idx} y={idy} x={idx} />
+      )));
+    }
+
+    function SetLabel() {
+      const charmap = [ "",
+        "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K",
+        "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V",
+        "W", "X", "Y", "Z" ];
+      const arr = Array.from({length: 8 + 1}, (_, idx) => idx);
+      return (
+        arr.map((i) => (
+        <td key={i}><div className="center label sz20 white">{charmap[i]}</div></td>
+      )))
+    };
+
+  function Setboard() {
+    try {
+      const arr = Array.from({length: 8}, (_, idx) => idx);
+      return (
+       arr.map((i) => (
+         <tr key={i}><RankLabel idy={i}/><Setrow idy={i} /></tr>
+      )
+    ))
+    } catch (error ) {
+      console.log(`Big fat error!! ${error}`);
+      const arr = Array.from({length: 8}, (_, idx) => idx);
+      return (
+       arr.map((i) => (
+         <td key={i}><Setrow idy={i}/></td>
+       )
+      )
+    )
+    }
+  }
+  
+  function NetNewGame() {
+
+    //alert("New Game!");
+    getNew();
+    getBoard();
+    setboardYellows(new Map());
+  }
+
+  function NewGame() {
+    return(
+    <button type="button" className="bigbutton szB" onClick={NetNewGame}>New Game</button>
+    )
+  }
+  
+  function GetAllForSideButton() {
+    return (
+      <button type="button" className="bigbutton szB" onClick={GetAllForSide}>Get All</button>
+    )
+  }
+  
+  const tableStyle = "Table" + playerTurn + "Style center szB"
+  const playerText = (playerTurn == "white") ? "White Player's Turn" : "Black Player's Turn";
+  console.log(`Table style: ${tableStyle}`)
+  
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div>
+      <table>
+      <tbody>
+        <tr><td>
+          <div className={tableStyle}>
+            <h1>
+              { playerText }
+            </h1>
+          </div>
+        </td></tr>
+        <tr><td>          
+        <table>
+          <tbody>
+            { Setboard() }
+            <tr>
+              { SetLabel() }
+            </tr>
+          </tbody>
+        </table>
+        </td></tr>
+        <tr><td>          
+          <div className="center">
+             <span>{ NewGame() }</span>
+              <span>{GetAllForSideButton()}</span>
+          </div>
+        </td></tr>
+      </tbody>
+      </table>
     </div>
   );
 }
