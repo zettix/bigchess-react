@@ -68,10 +68,17 @@ td {
    .sz20 {
       font-size: 20px;
    }
-   .center {
-      align: center;
-      text-align: center;
+
+   .sz50 {
+      font-size: 50px;
    }
+
+   .center {
+      align-content: center;
+      text-align: center;
+      vertical-align: center;
+   }
+
    .label {
     min-width: 60px;
     min-height: 40px;
@@ -89,14 +96,20 @@ td {
       height: 100px;
     }
 
+   .boardSelectSquare {
+      background-color: #888800;
+      min-width: 100px;
+      height: 100px;
+    }
+
    .boardYellowSquare {
-      background-color: #CCCC00;
+      background-color: tan;
       min-width: 100px;
       height: 100px;
     }
     
    .bigbutton {
-      background-color: #CCCC88;
+      background-color: wheat;
       min-width: 100px;
       height: 100px;
       border: #001100;
@@ -108,11 +121,12 @@ td {
     
     .TablewhiteStyle {
       border: 10px solid wheat;
-      background-color: white;
-      color: black;
+      background-color: black;
+      color: white;
       min-width: 100px;
       height: 140px;
       border-radius: 30px;
+      align-content: center;
     }
 
     .TableblackStyle {
@@ -122,10 +136,49 @@ td {
       min-width: 100px;
       height: 140px;
       border-radius: 30px;
+      align-content: center;
     }
 
+    .paddy {
+      padding-left: 10px;
+      padding-right: 10px;
+      padding-top: 10px;
+      padding-bottom: 10px;
+    }
 
     table {
       width:100px; 
       height:100px;
     }
+    
+
+.mydog{
+  margin:0;
+  position:fixed;
+  top:40%;
+  left:30%;
+  bottom:30px;
+  padding: 20px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background-color: #227722;
+}
+
+.mydog::backdrop {
+  background-color: rgba(0, 0, 0, 0.5); /* Dark, semi-transparent overlay */
+}
+
+.glow-box {
+  padding: 20px;
+  background-color: #009900; /* Dark background to see the glow */
+  border-radius: 10px;
+  /* Add a smooth transition for the shadow and color change */
+  transition: box-shadow 0.3s ease-in-out, color 0.3s ease-in-out;
+  text-align: center;
+}
+
+.glow-box:hover {
+  /* The glow effect: horizontal-offset vertical-offset blur-radius spread-radius color */
+  box-shadow: 0 0 20px #0ff, 0 0 30px #0ff; /* Multiple shadows for a stronger glow */
+  cursor: pointer;
+}

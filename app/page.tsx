@@ -1,5 +1,7 @@
 'use client'
 import { collectRoutesUsingEdgeRuntime } from "next/dist/build/utils";
+import { flightRouterStateSchema } from "next/dist/server/app-render/types";
+import { setReactDebugChannelForHtmlRequest } from "next/dist/server/dev/debug-channel";
 import { Component, useEffect, useState } from "react"
 import { json } from "stream/consumers";
 
@@ -14,50 +16,61 @@ function  getNew() {
     });
 }
 
+const YELLOWS = "yellows";
+const PLAYERINFO = "playerinfo";
+const BOARDPIECES = "boardpieces";
+const BOARDCOLORS = "boardcolors";
 
 
 export default function Page() {
-  const[playerTurn, setPlayerTurn] = useState("White");
-  const[boardColors, setboardColors] = useState(new Map())
-  const[boardPieces, setboardPieces] = useState (new Map())
-  const[boardYellows, setboardYellows] = useState (new Map())
+  //const[playerInfo, setPlayerInfo] = useState(new Map());
+  //const[boardColors, setboardColors] = useState(new Map())
+  //const[boardPieces, setboardPieces] = useState (new Map())
+  //const[boardYellows, setboardYellows] = useState (new Map())
+  const[renderme, setrenderme] = useState(0);
+  const[megaState, setMegaState] = useState(new Map());
+  const hostname = "fornax"
+  const port = 8080;
 
 function  getBoard() {
-    console.log("Running getboard");
-      const piecemap = new Map();
 
-    fetch('http://localhost:8080/playerturn').then( response => {
+    console.log("Running getboard");
+      const tmpMap = new Map();  // playermap
+      const piecemap = new Map(); // pieces
+      const colormap = new Map(); // colors of pieces
+
+    fetch(`http://${hostname}:${port}/playerinfo`).then( response => {
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
       return response.json();
     }).then(data => {
-      console.log(`playerturn! ${data}`)
+      console.log(`playerinfo! ${data}`)
       for (const [key, val] of Object.entries(data)) {
-        console.log(`playerturn! ss ${key} ${val}`)
+        console.log(`playerinfo! ss ${key} ${val}`)
         if ("currentplayer" == key) {
-          setPlayerTurn(`${val}`);
+          tmpMap.set("color", `${val}`);
+        }
+        if ("check" == key) {
+          tmpMap.set("check", `${val}`);
+        }
+        if ("checkmate" == key) {
+          tmpMap.set("checkmate", `${val}`);
         }
       }
     });
 
-    fetch('http://localhost:8080/boardpieces').then( response => {
+    fetch(`http://${hostname}:${port}/boardpieces`).then( response => {
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
       return response.json();
     })
     .then(data=> {
-      //console.log(data);
       for (const [piece, glyph] of Object.entries(data)) {
         piecemap.set(piece, glyph);
       }
-      //for (const [k, v] of piecemap) {
-      //   console.log(`piecemap[${k} = ${v}]}`);
-      // }
-      setboardPieces(piecemap);
-      const colormap = new Map();
-      fetch('http://localhost:8080/boardcolors').then( response => {
+      fetch(`http://${hostname}:${port}/boardcolors`).then( response => {
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
@@ -67,11 +80,13 @@ function  getBoard() {
           for (const [piece, color] of Object.entries(data)) {
               colormap.set(piece, color);
           }
-          //for (const [k, v] of colormap) {
-          //  console.log(`Colormap[${k} = ${v}]}`);
-          //}
-          setboardColors(colormap);
-          console.log("Done here?");
+          const current_map = megaState as Map<string, Map<string, string>>;
+          current_map.set(PLAYERINFO, tmpMap);
+          current_map.set(BOARDPIECES, piecemap);
+          current_map.set(BOARDCOLORS, colormap);
+          setMegaState(current_map);
+          console.log("Done here mega set.");
+          setrenderme(renderme == 0? 1 : 0);
       }
     )
   })
@@ -88,7 +103,7 @@ function  getBoard() {
   function OnPieceCallBack(key: string) {
     const putdata = {'key': key};
     const yellows = new Map();
-    fetch('http://localhost:8080/move', {
+    fetch(`http://${hostname}:${port}/move`, {
         method: "POST",
         headers: {'Content-Type': 'application/json'}, 
         body: JSON.stringify(putdata)
@@ -98,18 +113,22 @@ function  getBoard() {
       }
       return response.json();
     }) .then(data=> {
-      console.log(data);
       for (const [location, color] of Object.entries(data)) {
+        console.log("Click callback data:" + location + " : " + color);
         yellows.set(location, color);
       }
-      setboardYellows(yellows);
+      const current_map = megaState as Map<string, Map<string, string>>;
+      current_map.set(YELLOWS, yellows);
+      setMegaState(current_map);
+      if (yellows.has("Promote")) {
+          enableDialog(true);
+      }
       getBoard();
     });
   }
-  
 
   function GetAllForSide() {
-    fetch('http://localhost:8080/allyellow'
+    fetch(`http://${hostname}:${port}/allyellow`
     ).then( response => {
         if (!response.ok) {
           throw new Error(`Http Error! status: ${response.status}`)
@@ -120,9 +139,76 @@ function  getBoard() {
         for (const [location, color] of Object.entries(data)) {
           yellows.set(location, color); 
         }
-        setboardYellows(yellows);
+        const current_map = megaState as Map<string, Map<string, string>>;
+        current_map.set(YELLOWS, yellows);
+        setMegaState(current_map);
         getBoard();
       }
+    )
+  }
+  
+  function sendPromo(selection: string) {
+    console.log(selection);
+    const putdata = {'key': selection};
+    fetch(`http://${hostname}:${port}/promote`, {
+        method: "POST",
+        headers: {'Content-Type': 'application/json'}, 
+        body: JSON.stringify(putdata)
+    }).then( response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+      return response.json();
+    }) .then(data=> {
+       console.log("Promotion selected.");
+       console.log(data);
+       getBoard(); // must update!
+    });
+    enableDialog(false);
+  }
+  
+  function Promoto() {
+    
+    const queen = String.fromCharCode(0x77);
+    const rook = String.fromCharCode(0x74);
+    const bishop = String.fromCharCode(0x76);
+    const knight = String.fromCharCode(0x6d);
+    const current_map = megaState;
+    let color="Pink";
+    if (current_map.has(YELLOWS)) {
+      color = current_map.get(YELLOWS).get("Promote") || color;
+    }
+    console.log("COLOR!!!!!!!!!! " + color + " And ");
+    const classinfo = `cf sbZ glow-box ${color}`;
+
+    return(
+      <div>
+        <div>
+              <h1>Select Promotion</h1>        
+        </div>
+        <div>
+          <span className="paddy">
+            <button className={classinfo} onClick={()=>sendPromo("queen")}>
+              {queen}
+            </button>
+            </span>
+            <span className="paddy">
+            <button className={classinfo} onClick={()=>sendPromo("rook")}>
+              {rook}
+            </button>
+            </span>
+            <span className="paddy">
+            <button className={classinfo} onClick={()=>sendPromo("bishop")}>
+              {bishop}
+            </button>
+            </span>
+            <span className="paddy">
+            <button className={classinfo} onClick={()=>sendPromo("knight")}>
+              {knight}
+            </button>
+          </span>
+        </div>
+      </div>
     )
   }
 
@@ -130,15 +216,26 @@ function  getBoard() {
     const ny = 7 - y
     const key = `${ny}:${x}`;
     let bmg = (x + y) % 2 == 0? "Light" : "Dark";
-    if  (boardYellows.has(key)) {
-      bmg = boardYellows.get(key);
+    const current_map = megaState as Map<string, Map<string, string>>;
+    const boardYellows = current_map.get(YELLOWS) as Map<string, string>
+    const boardPieces = current_map.get(BOARDPIECES) as Map<string, string>
+    const boardColors = current_map.get(BOARDCOLORS) as Map<string, string>
+    if  (boardYellows && boardYellows.has(key)) {
+      const vvv = boardYellows.get(key);
+      if (vvv != null) {
+        bmg = vvv;
+      }
     }
 
     const bg = "board" + bmg + "Square" + " center cf";
-    const skey = `s${key}`;
-    //const boardWidth = 8;
-    const farkey = String.fromCharCode(boardPieces.has(key)?  boardPieces.get(key) : '');
-    const bclass = boardColors.has(key)? 'cf sb8 ' + boardColors.get(key) : 'cf sb8';
+    let glyph = "";
+    let color = "";
+    if (boardPieces != null && boardColors != null) {
+      glyph = boardPieces.get(key) || glyph;
+      color = boardColors.get(key) || color;
+    }
+    const farkey = String.fromCharCode(parseInt(glyph));
+    const bclass = 'cf sb8 ' + color;
     return  (
       <td key={key} className={bg} onClick={() => OnPieceCallBack(key)}><span  className={bclass}>
        {farkey}</span></td>
@@ -199,7 +296,9 @@ function  getBoard() {
     //alert("New Game!");
     getNew();
     getBoard();
-    setboardYellows(new Map());
+    //setboardYellows(new Map());
+    setMegaState(new Map());
+    window.location.reload();
   }
 
   function NewGame() {
@@ -214,19 +313,97 @@ function  getBoard() {
     )
   }
   
-  const tableStyle = "Table" + playerTurn + "Style center szB"
-  const playerText = (playerTurn == "white") ? "White Player's Turn" : "Black Player's Turn";
-  console.log(`Table style: ${tableStyle}`)
+  
+  function getColorAndMessage() {
+    const current_map = megaState as Map<string, Map<string, string>>;
+    let color = "Pink";
+    let cmesg = false;
+    let ctxt = "";
+    if (current_map.has(PLAYERINFO)) {
+        const playerInfoMap = current_map.get(PLAYERINFO) as Map<string, string>
+        if (playerInfoMap.has('color')) {
+          color = playerInfoMap.get('color') || color;
+        }
+        if (playerInfoMap.has("checkmate")) {
+          ctxt = "Checkmate " + color + " !";
+          cmesg = true;
+        }
+        if (playerInfoMap.has("check")) {
+          ctxt = "Check " + color + " !";
+          cmesg = true;
+        }
+    }
+    let msg = color == "white" ? "White Player's Turn" : "Black Player's Turn";
+    if (cmesg) {
+      msg = ctxt;
+    }
+    return [color, msg]
+  }
+  
+  console.log(`Global Render`);
+
+  function playerText () { 
+    const [color, msg] = getColorAndMessage();
+    const tableStyle =  "Table" + color + "Style center sz50"
+     return (
+      <div className={tableStyle}>{msg}</div>
+     )
+  }
+  
+  function ShowButton() {
+    return (
+      <button type="button" onClick={ () => enableDialog(true)}>SHOW</button>
+    )
+  }
+
+  function HideButton() {
+    return (
+      <button type="button" onClick={ () => enableDialog(false)}>SHOW</button>
+    )
+  }
+  
+  
+  function enableDialog(doit:boolean) {
+    //const localColors = new Map(boardColors);
+    //const localColors = new Map();
+    const dmod = document.getElementById("mydialog") as HTMLDialogElement;
+    /*
+    for (const key in localColors.keys) {
+        const value = localColors.get(key);
+        if (value == "Promotion") {
+          if (!(dmod == null )) {
+            dmod.showModal();
+          }
+        } else {
+          dmod.close();
+        }
+    }
+    */
+     if (doit) {
+      dmod.showModal();
+     } else {
+      dmod.close();
+     }
+  }
+  
+  function dialog() {
+    return (
+      <dialog id="mydialog" className="mydog">
+        {Promoto()}
+      </dialog>
+    );
+  }
   
   return (
     <div>
       <table>
       <tbody>
         <tr><td>
-          <div className={tableStyle}>
-            <h1>
-              { playerText }
-            </h1>
+          <div >
+              { playerText() }
+          </div>
+          <div>
+            { dialog()}
           </div>
         </td></tr>
         <tr><td>          
@@ -238,6 +415,9 @@ function  getBoard() {
             </tr>
           </tbody>
         </table>
+        </td></tr>
+        <tr><td>          
+          {ShowButton()} {HideButton()}
         </td></tr>
         <tr><td>          
           <div className="center">
