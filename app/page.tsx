@@ -6,18 +6,10 @@ import { Component, useEffect, useState } from "react"
 import { json } from "stream/consumers";
 
 
-function  getNew() {
-    console.log("Running getNew");
-    fetch('http://localhost:8080/new').then( response => {
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`)
-      }
-      return response.json();
-    });
-}
+//const hostname = "fornax"
+const hostname = "172.16.7.127"
+const port = 8080;
 
-const YELLOWS = "yellows";
-const PLAYERINFO = "playerinfo";
 const BOARDPIECES = "boardpieces";
 const BOARDCOLORS = "boardcolors";
 
@@ -29,8 +21,6 @@ export default function Page() {
   //const[boardYellows, setboardYellows] = useState (new Map())
   const[renderme, setrenderme] = useState(0);
   const[megaState, setMegaState] = useState(new Map());
-  const hostname = "fornax"
-  const port = 8080;
 
 function  getBoard() {
 
@@ -91,9 +81,27 @@ function  getBoard() {
     )
   })
   console.log("Done early?");
-}
+} // getboard
 
   useEffect(() => { getBoard() }, []);
+
+function  getNew() {
+    console.log("Running getNew");
+    fetch(`http://${hostname}:${port}/new`).then( response => {
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
+      return response.json();
+    }).then( data => {
+       setMegaState(new Map());
+       console.log("New State set.");
+       getBoard();
+    }
+    );
+}
+
+const YELLOWS = "yellows";
+const PLAYERINFO = "playerinfo";
 
   interface DoroProps {
     x: number,
@@ -123,6 +131,7 @@ function  getBoard() {
       if (yellows.has("Promote")) {
           enableDialog(true);
       }
+      console.log("Done  OnPiece, calling getBoard()...");
       getBoard();
     });
   }
@@ -216,23 +225,18 @@ function  getBoard() {
     const ny = 7 - y
     const key = `${ny}:${x}`;
     let bmg = (x + y) % 2 == 0? "Light" : "Dark";
-    const current_map = megaState as Map<string, Map<string, string>>;
-    const boardYellows = current_map.get(YELLOWS) as Map<string, string>
-    const boardPieces = current_map.get(BOARDPIECES) as Map<string, string>
-    const boardColors = current_map.get(BOARDCOLORS) as Map<string, string>
-    if  (boardYellows && boardYellows.has(key)) {
-      const vvv = boardYellows.get(key);
+    if  (megaState.has(YELLOWS) && megaState.get(YELLOWS).has(key)) { 
+      const vvv = megaState.get(YELLOWS).get(key);
       if (vvv != null) {
         bmg = vvv;
       }
     }
-
     const bg = "board" + bmg + "Square" + " center cf";
     let glyph = "";
     let color = "";
-    if (boardPieces != null && boardColors != null) {
-      glyph = boardPieces.get(key) || glyph;
-      color = boardColors.get(key) || color;
+    if (megaState.has(BOARDPIECES) && megaState.has(BOARDCOLORS)) {
+      glyph = megaState.get(BOARDPIECES).get(key) || glyph;
+      color = megaState.get(BOARDCOLORS).get(key) || color;
     }
     const farkey = String.fromCharCode(parseInt(glyph));
     const bclass = 'cf sb8 ' + color;
@@ -297,8 +301,8 @@ function  getBoard() {
     getNew();
     getBoard();
     //setboardYellows(new Map());
-    setMegaState(new Map());
-    window.location.reload();
+    //window.location.reload();
+    setrenderme(renderme == 0? 1 : 0);
   }
 
   function NewGame() {
